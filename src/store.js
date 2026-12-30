@@ -1,7 +1,7 @@
 import { initializeApp } from "firebase/app";
 import { initializeAuth, indexedDBLocalPersistence,
   onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail, signOut as fbSignOut } from "firebase/auth";
-import { initializeFirestore, persistentLocalCache, collection, doc, setDoc, onSnapshot } from "firebase/firestore";
+import { initializeFirestore, persistentLocalCache, collection, doc, setDoc, deleteDoc, onSnapshot } from "firebase/firestore";
 import { firebaseConfig } from "./firebase-config.js";
 
 export const cloud = !firebaseConfig.apiKey.startsWith("PASTE");
@@ -46,6 +46,13 @@ export const signIn = (name, password) => signInWithEmailAndPassword(auth, toEma
 export const register = (name, password) => createUserWithEmailAndPassword(auth, toEmail(name), password);
 export const resetPassword = email => sendPasswordResetEmail(auth, email);
 export const signOut = () => fbSignOut(auth);
+
+export function removeResolution(id, onError = console.error) {
+  if (cloud) { deleteDoc(doc(db, "users", uid, "resolutions", id)).catch(onError); return; }
+  delete data.resolutions[id];
+  try { localStorage.setItem("vowlit-data", JSON.stringify(data)); } catch (e) { onError(e); }
+  listener(data);
+}
 
 // kind: "resolutions" | "days" | "settings"
 export function save(kind, id, patch, onError = console.error) {

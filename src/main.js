@@ -78,6 +78,7 @@ function dayView() {
   ${s.paused ? `<section class="card dark"><h3>Pause day</h3><p>${esc(day.pause.reason)}</p>${date >= yest ? `<button data-act="resume">Resume this day</button>` : ""}</section>`
     : s.due.map(r => task(r.id, r, day, editable)).join("") || `<p class="empty">No vows for this day.</p>`}
   ${!editable && !s.paused && date < yest ? `<p class="empty">Only today and yesterday can be changed.</p>` : ""}
+  ${date === now || date === yest || day.extra ? extras(day) : ""}
   <div class="row"><button class="primary" data-act="add">+ Add resolution</button>
   ${!s.paused && date >= yest ? `<button data-act="pause">⏸️ Pause day</button>` : ""}</div>`;
 }
@@ -87,11 +88,27 @@ function task(id, r, day, editable) {
   const meta = [r.kind === "avoid" ? "Avoid" : r.kind === "time" ? "At " + r.time : "Do",
     log.steps && log.steps + " steps", log.km && log.km + " km", log.exercise, log.reps && log.reps + " reps", log.note].filter(Boolean).join(" · ");
   return `<section class="card ${done ? "done" : ""}">
-    <div class="line"><button class="check" data-act="tick" data-id="${id}" ${editable ? "" : "disabled"} aria-pressed="${done}" aria-label="Mark ${esc(r.title)} done">${done ? "✓" : ""}</button>
-    <div class="grow"><h3>${esc(r.title)}</h3><small>${esc(meta)}</small>${reason && !done ? `<small class="why">Missed: ${esc(reason)}</small>` : ""}</div>
-    <button class="link" data-act="edit" data-id="${id}" aria-label="Edit ${esc(r.title)}">✎</button></div>
-    ${editable ? `<div class="chips"><button data-act="log" data-id="${id}">${r.log && r.log !== "note" ? "Add log" : "Add note"}</button>
-    ${done ? "" : `<button data-act="reason" data-id="${id}">Couldn't do it</button>`}</div>` : ""}</section>`;
+    <div class="line"><div class="grow"><h3>${esc(r.title)}</h3><small>${esc(meta)}</small>${reason && !done ? `<small class="why">Missed: ${esc(reason)}</small>` : ""}</div>
+    <button class="link" data-act="edit" data-id="${id}" aria-label="Edit ${esc(r.title)}">✎</button>
+    <button class="link" data-act="delete" data-id="${id}" aria-label="Delete ${esc(r.title)}">🗑</button></div>
+    ${editable ? `<div class="chips"><button class="${done ? "on" : "primary"}" data-act="tick" data-id="${id}" aria-pressed="${done}">${done ? "✓ Done (tap to undo)" : "Mark done"}</button>
+    <button data-act="log" data-id="${id}">${r.log && r.log !== "note" ? "Add log" : "Add note"} (optional)</button>
+    ${done ? "" : `<button data-act="reason" data-id="${id}">Couldn't do it</button>`}</div>` : done ? `<small>✓ Done</small>` : ""}</section>`;
+}
+
+function extras(day) {
+  const x = day.extra || {};
+  const shown = [x.weight && "Weight: " + x.weight + " kg", x.food && "Food: " + x.food, x.note && "Note: " + x.note].filter(Boolean);
+  return `<section class="card"><h3>Extras (optional)</h3>${shown.map(t => `<small>${esc(t)}</small>`).join("") || `<small>Weight, food control and notes. They do not change your score.</small>`}
+    <div class="chips"><button data-act="extra">${shown.length ? "Edit" : "+ Add"}</button></div></section>`;
+}
+
+function extraForm() {
+  const x = data.days[date]?.extra || {};
+  dialog("Extras (all optional)", `
+    <label>Weight (kg)<input type="number" name="weight" min="1" max="400" step="0.1" value="${esc(x.weight)}"></label>
+    <label>Food control<input name="food" maxlength="200" value="${esc(x.food)}" placeholder="What I ate or avoided"></label>
+    <label>Note<input name="note" maxlength="300" value="${esc(x.note)}"></label>`, "extra");
 }
 
 function calendar() {
@@ -136,7 +153,8 @@ function resolutionForm(id) {
     <fieldset data-if="repeat=weekdays">${["Sun","Mon","Tue","Wed","Thu","Fri","Sat"].map((d, i) => `<label class="day"><input type="checkbox" name="days" value="${i}" ${r.days?.includes(i) ? "checked" : ""}>${d}</label>`).join("")}</fieldset>
     <label>What to log<select name="log">${opt([["note","Note only"],["walk","Walking: steps and km"],["distance","Running or cycling: km"],["exercise","Exercise: type and reps"]], r.log)}</select></label>
     <label>Start date<input type="date" name="start" value="${r.start}" required></label>
-    ${id ? `<button type="button" class="link danger" data-act="remove" data-id="${id}">Stop this resolution (past days are kept)</button>` : ""}`, "resolution", id);
+    ${id ? `<button type="button" class="link danger" data-act="remove" data-id="${id}">Stop from today (past days are kept)</button>
+    <button type="button" class="link danger" data-act="delete" data-id="${id}">Delete permanently</button>` : ""}`, "resolution", id);
   showIf();
 }
 function showIf() {
@@ -180,6 +198,13 @@ const acts = {
   remove: el => { if (confirm("Stop this resolution from today?")) { store.save("resolutions", el.dataset.id, { end: today() }, fail); sheet.close(); } },
   tick: el => { const id = el.dataset.id; store.save("days", date, { done: { [id]: !data.days[date]?.done?.[id] } }, fail); },
   log: el => logForm(el.dataset.id),
+  extra: extraForm,
+  delete: el => {
+    const id = el.dataset.id;
+    if (!confirm(`Delete "${data.resolutions[id]?.title}" for good? It will also be removed from past days' scores.`)) return;
+    if (sheet.open) sheet.close();
+    store.removeResolution(id, fail);
+  },
   reason: el => { const id = el.dataset.id; dialog("Why was it missed?", `<label>Reason<input name="reason" maxlength="120" required value="${esc(data.days[date]?.reasons?.[id])}"></label>`, "reason", id); },
   pause: pauseForm,
   resume: () => store.save("days", date, { pause: null }, fail),
@@ -208,6 +233,7 @@ const forms = {
     const old = data.settings.pauseReasons || [];
     store.save("settings", null, { pauseReasons: [reason, ...old.filter(x => x !== reason)].slice(0, 8) }, fail);
   },
+  extra: f => store.save("days", date, { extra: Object.fromEntries(f) }, fail),
   times: f => { store.save("settings", null, { wake: f.get("wake"), sleep: f.get("sleep") }, fail); toast("Reminder times saved"); }
 };
 
