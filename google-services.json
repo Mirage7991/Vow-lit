@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "695425388084",
+    "project_id": "vow-lit",
+    "storage_bucket": "vow-lit.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:695425388084:android:3c7ad7ebd27d4c4b968461",
+        "android_client_info": {
+          "package_name": "app.vowlit.dvs"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCD5SSxAuizxR4YHuWMnKNVHAmAulsrrBg"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
