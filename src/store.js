@@ -1,0 +1,66 @@
+import { Capacitor } from "@capacitor/core";
+import { FirebaseAuthentication } from "@capacitor-firebase/authentication";
+import { initializeApp } from "firebase/app";
+import { initializeAuth, indexedDBLocalPersistence, browserPopupRedirectResolver, GoogleAuthProvider,
+  onAuthStateChanged, signInWithPopup, signInWithCredential, signOut as fbSignOut } from "firebase/auth";
+import { initializeFirestore, persistentLocalCache, collection, doc, setDoc, onSnapshot } from "firebase/firestore";
+import { firebaseConfig } from "./firebase-config.js";
+
+export const cloud = !firebaseConfig.apiKey.startsWith("PASTE");
+const empty = () => ({ resolutions: {}, days: {}, settings: {} });
+let data = empty(), listener = () => {}, auth, db, uid, unsubs = [];
+
+const merge = (a = {}, b) => {
+  for (const [k, v] of Object.entries(b))
+    a[k] = v && typeof v === "object" && !Array.isArray(v) ? merge(a[k] || {}, v) : v;
+  return a;
+};
+
+export function init(onUser, onData, onError) {
+  listener = onData;
+  if (!cloud) {
+    try { data = JSON.parse(localStorage.getItem("vowlit-data")) || empty(); } catch { data = empty(); }
+    onUser({ displayName: "Guest" }); onData(data);
+    return;
+  }
+  const app = initializeApp(firebaseConfig);
+  auth = initializeAuth(app, { persistence: indexedDBLocalPersistence,
+    popupRedirectResolver: Capacitor.isNativePlatform() ? undefined : browserPopupRedirectResolver });
+  db = initializeFirestore(app, { localCache: persistentLocalCache() });
+  onAuthStateChanged(auth, user => {
+    unsubs.forEach(u => u()); unsubs = []; data = empty(); uid = user?.uid;
+    onUser(user);
+    if (!user) return;
+    const ready = new Set();
+    const watch = (name, apply) => unsubs.push(onSnapshot(name === "settings" ? doc(db, "users", uid, "meta", "settings") : collection(db, "users", uid, name),
+      snap => { apply(snap); ready.add(name); if (ready.size === 3) listener(data); }, onError));
+    watch("resolutions", s => data.resolutions = Object.fromEntries(s.docs.map(d => [d.id, d.data()])));
+    watch("days", s => data.days = Object.fromEntries(s.docs.map(d => [d.id, d.data()])));
+    watch("settings", s => data.settings = s.data() || {});
+  });
+}
+
+export async function signIn() {
+  if (Capacitor.isNativePlatform()) {
+    const res = await FirebaseAuthentication.signInWithGoogle();
+    await signInWithCredential(auth, GoogleAuthProvider.credential(res.credential?.idToken));
+  } else await signInWithPopup(auth, new GoogleAuthProvider());
+}
+
+export async function signOut() {
+  if (Capacitor.isNativePlatform()) await FirebaseAuthentication.signOut();
+  await fbSignOut(auth);
+}
+
+// kind: "resolutions" | "days" | "settings"
+export function save(kind, id, patch, onError = console.error) {
+  if (cloud) {
+    const ref = kind === "settings" ? doc(db, "users", uid, "meta", "settings") : doc(db, "users", uid, kind, id);
+    setDoc(ref, patch, { merge: true }).catch(onError); // not awaited, so it also works offline
+    return;
+  }
+  if (kind === "settings") merge(data.settings, patch);
+  else data[kind][id] = merge(data[kind][id], patch);
+  try { localStorage.setItem("vowlit-data", JSON.stringify(data)); } catch (e) { onError(e); }
+  listener(data);
+}
