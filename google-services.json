@@ -12,7 +12,28 @@
           "package_name": "app.vowlit.dvs"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "695425388084-9ok3kpp5tp0fk70aah1fg7ncd6nfq43d.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "app.vowlit.dvs",
+            "certificate_hash": "97edc01044bd9d1bbaeeee56b987c367a411c6a0"
+          }
+        },
+        {
+          "client_id": "695425388084-tgiucg56o7b80ph73m9kjem6enho2icc.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "app.vowlit.dvs",
+            "certificate_hash": "1f6f5894810017c0190fc45d1a598232adbef104"
+          }
+        },
+        {
+          "client_id": "695425388084-8uur3febv4ldrim81tr38kflb1i4dg0b.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyCD5SSxAuizxR4YHuWMnKNVHAmAulsrrBg"
@@ -20,7 +41,12 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "695425388084-8uur3febv4ldrim81tr38kflb1i4dg0b.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
         }
       }
     }
