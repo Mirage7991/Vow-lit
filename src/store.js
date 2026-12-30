@@ -1,8 +1,6 @@
-import { Capacitor } from "@capacitor/core";
-import { FirebaseAuthentication } from "@capacitor-firebase/authentication";
 import { initializeApp } from "firebase/app";
-import { initializeAuth, indexedDBLocalPersistence, browserPopupRedirectResolver, GoogleAuthProvider,
-  onAuthStateChanged, signInWithPopup, signInWithCredential, signOut as fbSignOut } from "firebase/auth";
+import { initializeAuth, indexedDBLocalPersistence,
+  onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail, signOut as fbSignOut } from "firebase/auth";
 import { initializeFirestore, persistentLocalCache, collection, doc, setDoc, onSnapshot } from "firebase/firestore";
 import { firebaseConfig } from "./firebase-config.js";
 
@@ -24,8 +22,7 @@ export function init(onUser, onData, onError) {
     return;
   }
   const app = initializeApp(firebaseConfig);
-  auth = initializeAuth(app, { persistence: indexedDBLocalPersistence,
-    popupRedirectResolver: Capacitor.isNativePlatform() ? undefined : browserPopupRedirectResolver });
+  auth = initializeAuth(app, { persistence: indexedDBLocalPersistence });
   db = initializeFirestore(app, { localCache: persistentLocalCache() });
   onAuthStateChanged(auth, user => {
     unsubs.forEach(u => u()); unsubs = []; data = empty(); uid = user?.uid;
@@ -40,17 +37,15 @@ export function init(onUser, onData, onError) {
   });
 }
 
-export async function signIn() {
-  if (Capacitor.isNativePlatform()) {
-    const res = await FirebaseAuthentication.signInWithGoogle();
-    await signInWithCredential(auth, GoogleAuthProvider.credential(res.credential?.idToken));
-  } else await signInWithPopup(auth, new GoogleAuthProvider());
-}
+// Firebase signs in with an email, so a plain username gets a private made-up domain.
+const DOMAIN = "@vowlit.local";
+const toEmail = name => name.includes("@") ? name : name + DOMAIN;
+export const displayName = user => (user.displayName || user.email || "").replace(DOMAIN, "");
 
-export async function signOut() {
-  if (Capacitor.isNativePlatform()) await FirebaseAuthentication.signOut();
-  await fbSignOut(auth);
-}
+export const signIn = (name, password) => signInWithEmailAndPassword(auth, toEmail(name), password);
+export const register = (name, password) => createUserWithEmailAndPassword(auth, toEmail(name), password);
+export const resetPassword = email => sendPasswordResetEmail(auth, email);
+export const signOut = () => fbSignOut(auth);
 
 // kind: "resolutions" | "days" | "settings"
 export function save(kind, id, patch, onError = console.error) {

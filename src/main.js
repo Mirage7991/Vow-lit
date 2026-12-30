@@ -39,7 +39,24 @@ function intro() {
 }
 
 const login = () => app.innerHTML = `<div class="center">${logo}<h1>${T.name}</h1><p>${T.signInNote}</p>
-  <button class="primary" data-act="signin">${T.signIn}</button></div>`;
+  <form class="card" data-form="auth" style="width:100%;text-align:left;display:grid;gap:6px">
+    <label>${T.username}<input name="username" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="100" required></label>
+    <label>${T.password}<input name="password" type="password" autocomplete="current-password" minlength="6" required></label>
+    <label><input type="checkbox" data-act="show"> ${T.show}</label>
+    <button class="primary" value="login">${T.logIn}</button><button value="create">${T.create}</button>
+    <button type="button" class="link" data-act="forgot">${T.forgot}</button>
+  </form></div>`;
+
+const AUTH_ERRORS = {
+  "auth/invalid-credential": "Wrong username or password.",
+  "auth/email-already-in-use": "That username is taken. Try another, or log in.",
+  "auth/weak-password": "Use at least 6 characters for the password.",
+  "auth/invalid-email": "That email address is not valid.",
+  "auth/operation-not-allowed": "Turn on Email/Password in Firebase > Authentication.",
+  "auth/too-many-requests": "Too many tries. Wait a few minutes.",
+  "auth/network-request-failed": "No internet connection."
+};
+const authFail = e => AUTH_ERRORS[e?.code] ? toast(AUTH_ERRORS[e.code]) : fail(e);
 
 const list = () => Object.entries(data.resolutions).map(([id, r]) => ({ ...r, id }));
 
@@ -92,13 +109,13 @@ function calendar() {
 
 function more() {
   const { wake = "06:00", sleep = "21:30" } = data.settings, theme = pref("vowlit-theme") || "auto";
-  return `<header><div><h1>More</h1><small>${esc(user.displayName || user.email)}</small></div></header>
+  return `<header><div><h1>More</h1><small>${esc(store.cloud ? store.displayName(user) : user.displayName)}</small></div></header>
   <form class="card" data-form="times"><h3>Reminders (Android app)</h3>
     <label>Morning: fill yesterday<input type="time" name="wake" value="${wake}" required></label>
     <label>Night: tick today<input type="time" name="sleep" value="${sleep}" required></label><button class="primary">Save times</button></form>
   <section class="card"><h3>Theme</h3><div class="chips">${["auto","light","dark"].map(t => `<button data-act="theme" data-v="${t}" class="${t === theme ? "on" : ""}">${t}</button>`).join("")}</div></section>
   <section class="card"><h3>About</h3><p>${T.name}. ${T.tag}<br>${T.by}. No ads.</p></section>
-  ${store.cloud ? `<button data-act="signout">Sign out</button>` : `<p class="empty">This device only. Add your Firebase config to turn on Google login and sync.</p>`}`;
+  ${store.cloud ? `<button data-act="signout">Sign out</button>` : `<p class="empty">This device only. Add your Firebase config to turn on login and sync.</p>`}`;
 }
 
 const dialog = (title, body, name, id = "") => {
@@ -147,7 +164,12 @@ const acts = {
   next: () => { slide++; render(); },
   skip: () => { slide = T.slides.length; render(); },
   begin: () => { pref("vowlit-intro", "1"); render(); },
-  signin: () => store.signIn().catch(fail),
+  show: el => el.form.password.type = el.checked ? "text" : "password",
+  forgot: el => {
+    const email = el.form.username.value.trim();
+    if (!email.includes("@")) return toast("Reset works only for email logins. Type your email above first.");
+    store.resetPassword(email).then(() => toast("If that account exists, a reset link has been sent.")).catch(authFail);
+  },
   signout: () => store.signOut().catch(fail),
   tab: el => { tab = el.dataset.v; if (tab === "today") date = today(); render(); },
   goto: el => { date = el.dataset.v; tab = "today"; render(); },
@@ -166,6 +188,11 @@ const acts = {
 };
 
 const forms = {
+  auth: (f, _, button) => {
+    const name = f.get("username").trim().toLowerCase(), password = f.get("password");
+    if (!name.includes("@") && !/^[a-z0-9._]{3,20}$/.test(name)) return "Username: 3 to 20 letters, numbers, dot or underscore.";
+    (button === "create" ? store.register : store.signIn)(name, password).catch(authFail);
+  },
   resolution: (f, id) => {
     const days = f.getAll("days").map(Number);
     if (f.get("repeat") === "weekdays" && !days.length) return "Choose at least one weekday.";
@@ -188,7 +215,7 @@ document.addEventListener("click", e => { const el = e.target.closest("[data-act
 document.addEventListener("change", () => sheet.open && showIf());
 document.addEventListener("submit", e => {
   e.preventDefault();
-  const form = e.target, error = forms[form.dataset.form](new FormData(form), form.dataset.id);
+  const form = e.target, error = forms[form.dataset.form](new FormData(form), form.dataset.id, e.submitter?.value);
   if (error) return toast(error);
   if (sheet.open) sheet.close();
 });

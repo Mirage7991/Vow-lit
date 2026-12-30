@@ -7,7 +7,8 @@ export const T = {
     ["⏸️", "Life happens", "Travelling or busy? Pause the day with a reason. It never counts against you."]
   ],
   next: "Next", skip: "Skip", challenge: "A new year, a new you.", ask: "Will you achieve it?", begin: "Let's begin",
-  signIn: "Continue with Google", signInNote: "Your vows follow you to any device.",
+  signInNote: "Your vows follow you to any device.",
+  username: "Username or email", password: "Password", show: "Show password", logIn: "Log in", create: "Create account", forgot: "Forgot password?",
   tabs: { today: "Today", cal: "Calendar", more: "More" },
   quotes: [
     ["Arise, awake, and stop not till the goal is reached.", "Swami Vivekananda"],
