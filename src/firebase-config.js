@@ -8,4 +8,3 @@ export const firebaseConfig = {
   messagingSenderId: "695425388084",
   appId: "1:695425388084:web:b05ed3e942a3ea79968461"
 };
-};
