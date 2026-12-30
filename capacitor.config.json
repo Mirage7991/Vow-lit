@@ -1,0 +1,8 @@
+{
+  "appId": "app.vowlit.dvs",
+  "appName": "Vowlit",
+  "webDir": "www",
+  "plugins": {
+    "FirebaseAuthentication": { "skipNativeAuth": true, "providers": ["google.com"] }
+  }
+}
