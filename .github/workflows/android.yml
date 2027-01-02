@@ -35,4 +35,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cp android/app/build/outputs/apk/debug/app-debug.apk Vowlit.apk
-          gh release create "v${{ github.run_number }}-${{ github.run_attempt }}" Vowlit.apk --title "Vowlit build ${{ github.run_number }}" --notes "Download Vowlit.apk and open it on your phone."
+          node scripts/release-notes.mjs > notes.md
+          gh release create "v${{ github.run_number }}-${{ github.run_attempt }}" Vowlit.apk --title "Vowlit build ${{ github.run_number }}" --notes-file notes.md
