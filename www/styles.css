@@ -45,7 +45,7 @@ dialog::backdrop{background:#0008}
 .splash .logo{animation:glow 1.6s ease-out}.splash .by{letter-spacing:.2em;text-transform:uppercase;font-size:.75rem;color:var(--muted);animation:rise 1.4s both .4s}
 .page{background:var(--card);border:1px solid var(--line);border-radius:28px;padding:36px 24px;width:100%;transform-origin:left center;animation:flip .7s ease-out both;box-shadow:0 20px 40px #0002}
 .big{font-size:4rem}.dots{display:flex;gap:6px}.dots i{width:8px;height:8px;border-radius:9px;background:var(--line)}.dots .on{width:24px;background:var(--accent)}
-.center>.primary{width:100%;padding:14px}
+.center>.primary,.wide{width:100%;padding:14px}
 @keyframes flip{from{transform:perspective(900px) rotateY(-75deg);opacity:0}}
 @keyframes glow{from{transform:scale(.4);opacity:0;filter:drop-shadow(0 0 0 var(--accent2))}60%{filter:drop-shadow(0 0 30px var(--accent2))}}
 @keyframes rise{from{transform:translateY(16px);opacity:0}}
