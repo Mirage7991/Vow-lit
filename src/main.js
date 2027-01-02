@@ -8,7 +8,7 @@ const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt
 const pref = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch { return null; } };
 const today = () => iso(new Date());
 
-let user, data, tab = "today", date = today(), month = today().slice(0, 7), booted = false, slide = 0, seen = today();
+let user, data, tab = "today", date = today(), month = today().slice(0, 7), booted = false, synced = false, slide = 0, seen = today();
 
 const applyTheme = () => document.documentElement.dataset.theme = pref("vowlit-theme") || "auto";
 const toast = msg => { const t = document.getElementById("toast"); t.textContent = msg; t.classList.add("show"); setTimeout(() => t.classList.remove("show"), 3500); };
@@ -78,9 +78,9 @@ function dayView() {
   ${date === now && open ? `<button class="banner" data-act="goto" data-v="${yest}">⏰ ${open} task(s) from yesterday need a tick or a reason</button>` : ""}
   ${date !== now ? `<button class="link" data-act="goto" data-v="${now}">← Back to today</button>` : ""}
   ${s.paused ? `<section class="card dark"><h3>Pause day</h3><p>${esc(day.pause.reason)}</p>${date >= yest ? `<button data-act="resume">Resume this day</button>` : ""}</section>`
-    : s.due.map(r => task(r.id, r, day, editable)).join("") || `<p class="empty">No vows for this day.</p>`}
+    : s.due.map(r => task(r.id, r, day, editable)).join("") || `<p class="empty">${synced ? "No vows for this day." : "Syncing your vows…"}</p>`}
   ${!editable && !s.paused && date < yest ? `<p class="empty">Only today and yesterday can be changed.</p>` : ""}
-  ${date === now || date === yest || day.extra ? extras(day) : ""}
+  ${day.extra || (synced && (date === now || date === yest)) ? extras(day) : ""}
   <div class="row"><button class="primary" data-act="add">+ Add resolution</button>
   ${!s.paused && date >= yest ? `<button data-act="pause">⏸️ Pause day</button>` : ""}</div>`;
 }
@@ -254,13 +254,13 @@ document.addEventListener("submit", e => {
 });
 // If the app was left open overnight, move to the new day.
 document.addEventListener("visibilitychange", () => {
-  if (!document.hidden && seen !== today()) { seen = date = today(); render(); if (data) planReminders(data); }
+  if (!document.hidden && seen !== today()) { seen = date = today(); render(); if (data && synced) planReminders(data); }
 });
 
 applyTheme();
 app.innerHTML = `<div class="center splash">${logo}<h1>${T.name}</h1><p class="by">${T.by}</p></div>`;
-setTimeout(() => { booted = true; render(); }, 2000);
+setTimeout(() => { booted = true; render(); }, 1400);
 try {
   store.init(u => { user = u || null; data = undefined; if (sheet.open) sheet.close(); render(); },
-    d => { data = d; render(); planReminders(d); }, fail);
+    (d, done) => { data = d; synced = done; render(); if (done) planReminders(d); }, fail);
 } catch (e) { fail(e); }
