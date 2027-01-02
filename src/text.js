@@ -8,6 +8,7 @@ export const T = {
   ],
   next: "Next", skip: "Skip", challenge: "A new year, a new you.", ask: "Will you achieve it?", begin: "Let's begin",
   signInNote: "Your vows follow you to any device.",
+  google: "Continue with Google", guest: "Use without account", guestNote: "Saved on this device only. No sync or backup.", or: "or",
   username: "Username or email", password: "Password", show: "Show password", logIn: "Log in", create: "Create account", forgot: "Forgot password?",
   tabs: { today: "Today", cal: "Calendar", more: "More" },
   quotes: [

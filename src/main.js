@@ -45,7 +45,9 @@ const login = () => app.innerHTML = `<div class="center">${logo}<h1>${T.name}</h
     <label><input type="checkbox" data-act="show"> ${T.show}</label>
     <button class="primary" value="login">${T.logIn}</button><button value="create">${T.create}</button>
     <button type="button" class="link" data-act="forgot">${T.forgot}</button>
-  </form></div>`;
+  </form><small>${T.or}</small>
+  <button class="wide" data-act="google">${T.google}</button>
+  <button class="wide" data-act="guest">${T.guest}</button><small>${T.guestNote}</small></div>`;
 
 const AUTH_ERRORS = {
   "auth/invalid-credential": "Wrong username or password.",
@@ -131,8 +133,9 @@ function more() {
     <label>Morning: fill yesterday<input type="time" name="wake" value="${wake}" required></label>
     <label>Night: tick today<input type="time" name="sleep" value="${sleep}" required></label><button class="primary">Save times</button></form>
   <section class="card"><h3>Theme</h3><div class="chips">${["auto","light","dark"].map(t => `<button data-act="theme" data-v="${t}" class="${t === theme ? "on" : ""}">${t}</button>`).join("")}</div></section>
+  ${store.cloud && store.guestData() && pref("vowlit-copied") !== user.uid ? `<section class="card"><h3>Device data found</h3><p>Copy what you saved without an account into this one?</p><div class="chips"><button data-act="copy">Copy now</button></div></section>` : ""}
   <section class="card"><h3>About</h3><p>${T.name}. ${T.tag}<br>${T.by}. No ads.</p></section>
-  ${store.cloud ? `<button data-act="signout">Sign out</button>` : `<p class="empty">This device only. Add your Firebase config to turn on login and sync.</p>`}`;
+  ${store.cloud ? `<button data-act="signout">Sign out</button>` : `<p class="empty">${T.guestNote}</p>${store.configured ? `<button class="wide" data-act="account">Log in or create account</button>` : ""}`}`;
 }
 
 const dialog = (title, body, name, id = "") => {
@@ -189,6 +192,10 @@ const acts = {
     store.resetPassword(email).then(() => toast("If that account exists, a reset link has been sent.")).catch(authFail);
   },
   signout: () => store.signOut().catch(fail),
+  google: () => store.signInGoogle().catch(authFail),
+  guest: () => store.setGuest(true),
+  account: () => store.setGuest(false),
+  copy: () => { store.copyGuestData(fail); pref("vowlit-copied", user.uid); toast("Copied into your account"); render(); },
   tab: el => { tab = el.dataset.v; if (tab === "today") date = today(); render(); },
   goto: el => { date = el.dataset.v; tab = "today"; render(); },
   month: el => { const d = parse(month + "-01"); d.setMonth(d.getMonth() + Number(el.dataset.v)); month = iso(d).slice(0, 7); render(); },

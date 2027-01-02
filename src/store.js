@@ -1,10 +1,19 @@
+import { Capacitor } from "@capacitor/core";
+import { FirebaseAuthentication } from "@capacitor-firebase/authentication";
 import { initializeApp } from "firebase/app";
-import { initializeAuth, indexedDBLocalPersistence,
+import { initializeAuth, indexedDBLocalPersistence, browserPopupRedirectResolver, GoogleAuthProvider, signInWithPopup, signInWithCredential,
   onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail, signOut as fbSignOut } from "firebase/auth";
 import { initializeFirestore, persistentLocalCache, collection, doc, setDoc, deleteDoc, onSnapshot } from "firebase/firestore";
 import { firebaseConfig } from "./firebase-config.js";
 
-export const cloud = !firebaseConfig.apiKey.startsWith("PASTE");
+export const configured = !firebaseConfig.apiKey.startsWith("PASTE");
+const read = key => { try { return localStorage.getItem(key); } catch { return null; } };
+// Guest mode keeps everything on this device only.
+export const cloud = configured && read("vowlit-guest") !== "1";
+export function setGuest(on) {
+  try { on ? localStorage.setItem("vowlit-guest", "1") : localStorage.removeItem("vowlit-guest"); } catch {}
+  location.reload();
+}
 const empty = () => ({ resolutions: {}, days: {}, settings: {} });
 let data = empty(), listener = () => {}, auth, db, uid, unsubs = [];
 
@@ -22,7 +31,8 @@ export function init(onUser, onData, onError) {
     return;
   }
   const app = initializeApp(firebaseConfig);
-  auth = initializeAuth(app, { persistence: indexedDBLocalPersistence });
+  auth = initializeAuth(app, { persistence: indexedDBLocalPersistence,
+    popupRedirectResolver: Capacitor.isNativePlatform() ? undefined : browserPopupRedirectResolver });
   db = initializeFirestore(app, { localCache: persistentLocalCache() });
   onAuthStateChanged(auth, user => {
     unsubs.forEach(u => u()); unsubs = []; data = empty(); uid = user?.uid;
@@ -45,7 +55,26 @@ export const displayName = user => (user.displayName || user.email || "").replac
 export const signIn = (name, password) => signInWithEmailAndPassword(auth, toEmail(name), password);
 export const register = (name, password) => createUserWithEmailAndPassword(auth, toEmail(name), password);
 export const resetPassword = email => sendPasswordResetEmail(auth, email);
-export const signOut = () => fbSignOut(auth);
+export async function signInGoogle() {
+  if (!Capacitor.isNativePlatform()) return signInWithPopup(auth, new GoogleAuthProvider());
+  const res = await FirebaseAuthentication.signInWithGoogle();
+  return signInWithCredential(auth, GoogleAuthProvider.credential(res.credential?.idToken));
+}
+export async function signOut() {
+  if (Capacitor.isNativePlatform()) await FirebaseAuthentication.signOut().catch(() => {});
+  await fbSignOut(auth);
+}
+
+// Data saved in guest mode, offered for copying after a login.
+export function guestData() {
+  try { const d = JSON.parse(read("vowlit-data")); return d && Object.keys(d.resolutions || {}).length ? d : null; } catch { return null; }
+}
+export function copyGuestData(onError) {
+  const d = guestData(); if (!d) return;
+  for (const [id, r] of Object.entries(d.resolutions)) save("resolutions", id, r, onError);
+  for (const [id, day] of Object.entries(d.days || {})) save("days", id, day, onError);
+  if (Object.keys(d.settings || {}).length) save("settings", null, d.settings, onError);
+}
 
 export function removeResolution(id, onError = console.error) {
   if (cloud) { deleteDoc(doc(db, "users", uid, "resolutions", id)).catch(onError); return; }
