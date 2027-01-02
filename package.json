@@ -1,10 +1,10 @@
 {
   "name": "vowlit",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "esbuild src/main.js --bundle --minify --format=esm --outfile=www/app.js"
+    "build": "esbuild src/main.js --bundle --minify --format=esm --define:__BUILD__=${GITHUB_RUN_NUMBER:-0} --outfile=www/app.js"
   },
   "dependencies": {
     "@capacitor-firebase/authentication": "^9.0.0",

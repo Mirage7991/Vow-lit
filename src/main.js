@@ -1,6 +1,8 @@
 import { T } from "./text.js";
 import { iso, parse, addDays, dayStatus, LEVELS } from "./logic.js";
 import * as store from "./store.js";
+import { Capacitor } from "@capacitor/core";
+import * as profile from "./profile.js";
 import { planReminders } from "./reminders.js";
 
 const app = document.getElementById("app"), sheet = document.getElementById("sheet");
@@ -8,7 +10,7 @@ const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt
 const pref = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch { return null; } };
 const today = () => iso(new Date());
 
-let user, data, tab = "today", date = today(), month = today().slice(0, 7), booted = false, synced = false, slide = 0, seen = today();
+let user, data, tab = "today", date = today(), month = today().slice(0, 7), booted = false, update = null, updateShown = false, synced = false, slide = 0, seen = today();
 
 const applyTheme = () => document.documentElement.dataset.theme = pref("vowlit-theme") || "auto";
 const toast = msg => { const t = document.getElementById("toast"); t.textContent = msg; t.classList.add("show"); setTimeout(() => t.classList.remove("show"), 3500); };
@@ -24,6 +26,13 @@ function render() {
   const view = { today: dayView, cal: calendar, more }[tab]();
   app.innerHTML = `<main>${view}</main><nav>${Object.entries(T.tabs).map(([k, v]) =>
     `<button data-act="tab" data-v="${k}" class="${tab === k ? "on" : ""}">${{ today: "✅", cal: "📅", more: "👤" }[k]}<span>${v}</span></button>`).join("")}</nav>`;
+  popups();
+}
+
+function popups() {
+  if (sheet.open) return;
+  if (profile.hasNews()) profile.whatsNew(sheet);
+  else if (update && !updateShown) { updateShown = true; profile.updatePopup(sheet, update); }
 }
 
 function intro() {
@@ -128,19 +137,19 @@ function calendar() {
 
 function more() {
   const { wake = "06:00", sleep = "21:30" } = data.settings, theme = pref("vowlit-theme") || "auto";
-  return `<header><div><h1>More</h1><small>${esc(store.cloud ? store.displayName(user) : user.displayName)}</small></div></header>
+  return `${update ? `<button class="banner" data-act="showupdate">⬇️ Update available. Tap to download.</button>` : ""}<header><div><h1>Profile</h1><small>${esc(store.cloud ? store.displayName(user) : user.displayName)}</small></div></header>
   <form class="card" data-form="times"><h3>Reminders (Android app)</h3>
     <label>Morning: fill yesterday<input type="time" name="wake" value="${wake}" required></label>
     <label>Night: tick today<input type="time" name="sleep" value="${sleep}" required></label><button class="primary">Save times</button></form>
   <section class="card"><h3>Theme</h3><div class="chips">${["auto","light","dark"].map(t => `<button data-act="theme" data-v="${t}" class="${t === theme ? "on" : ""}">${t}</button>`).join("")}</div></section>
   ${store.cloud && store.guestData() && pref("vowlit-copied") !== user.uid ? `<section class="card"><h3>Device data found</h3><p>Copy what you saved without an account into this one?</p><div class="chips"><button data-act="copy">Copy now</button></div></section>` : ""}
-  <section class="card"><h3>About</h3><p>${T.name}. ${T.tag}<br>${T.by}. No ads.</p></section>
+  ${profile.profileSections()}
   ${store.cloud ? `<button data-act="signout">Sign out</button>` : `<p class="empty">${T.guestNote}</p>${store.configured ? `<button class="wide" data-act="account">Log in or create account</button>` : ""}`}`;
 }
 
-const dialog = (title, body, name, id = "") => {
+const dialog = (title, body, name, id = "", action = "Save") => {
   sheet.innerHTML = `<form data-form="${name}" data-id="${id}"><h2>${title}</h2>${body}
-    <div class="row"><button type="button" data-act="close">Cancel</button><button class="primary">Save</button></div></form>`;
+    <div class="row"><button type="button" data-act="close">Cancel</button><button class="primary">${action}</button></div></form>`;
   sheet.showModal();
 };
 const opt = (list, value) => list.map(([v, t]) => `<option value="${v}" ${v === value ? "selected" : ""}>${t}</option>`).join("");
@@ -184,7 +193,7 @@ function pauseForm() {
 const acts = {
   next: () => { slide++; render(); },
   skip: () => { slide = T.slides.length; render(); },
-  begin: () => { pref("vowlit-intro", "1"); render(); },
+  begin: () => { pref("vowlit-intro", "1"); profile.markSeen(); render(); },
   show: el => el.form.password.type = el.checked ? "text" : "password",
   forgot: el => {
     const email = el.form.username.value.trim();
@@ -216,7 +225,18 @@ const acts = {
   pause: pauseForm,
   resume: () => store.save("days", date, { pause: null }, fail),
   use: el => sheet.querySelector("[name=reason]").value = el.dataset.v,
-  close: () => sheet.close()
+  close: () => sheet.close(),
+  whatsnew: () => profile.whatsNew(sheet),
+  showupdate: () => profile.updatePopup(sheet, update),
+  checkupdate: () => {
+    if (!Capacitor.isNativePlatform() || !profile.BUILD) return toast("The webpage is always the latest version.");
+    profile.findUpdate().then(u => { update = u; u ? profile.updatePopup(sheet, u) : toast("You have the latest version."); }).catch(fail);
+  },
+  feedback: () => {
+    if (!store.cloud) return toast("Log in to send feedback.");
+    dialog("Feedback", `<label>Type<select name="type">${opt([["idea","Idea"],["problem","Problem"],["praise","What I like"]], "idea")}</select></label>
+      <label>Message<textarea name="message" rows="5" maxlength="2000" required></textarea></label>`, "feedback", "", "Send");
+  }
 };
 
 const forms = {
@@ -241,6 +261,11 @@ const forms = {
     store.save("settings", null, { pauseReasons: [reason, ...old.filter(x => x !== reason)].slice(0, 8) }, fail);
   },
   extra: f => store.save("days", date, { extra: Object.fromEntries(f) }, fail),
+  feedback: f => {
+    const message = f.get("message").trim();
+    if (!message) return "Write a message first.";
+    store.sendFeedback(f.get("type"), message, profile.BUILD).then(() => toast("Feedback sent. Thank you!")).catch(fail);
+  },
   times: f => { store.save("settings", null, { wake: f.get("wake"), sleep: f.get("sleep") }, fail); toast("Reminder times saved"); }
 };
 
@@ -258,6 +283,9 @@ document.addEventListener("visibilitychange", () => {
 });
 
 applyTheme();
+profile.loadApps(() => { if (tab === "more") render(); });
+if (Capacitor.isNativePlatform() && profile.BUILD)
+  profile.findUpdate().then(u => { update = u; if (u) render(); }).catch(e => console.warn(e));
 app.innerHTML = `<div class="center splash">${logo}<h1>${T.name}</h1><p class="by">${T.by}</p></div>`;
 setTimeout(() => { booted = true; render(); }, 1400);
 try {

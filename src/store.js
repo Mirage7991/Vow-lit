@@ -3,7 +3,7 @@ import { FirebaseAuthentication } from "@capacitor-firebase/authentication";
 import { initializeApp } from "firebase/app";
 import { initializeAuth, indexedDBLocalPersistence, browserPopupRedirectResolver, GoogleAuthProvider, signInWithPopup, signInWithCredential,
   onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail, signOut as fbSignOut } from "firebase/auth";
-import { initializeFirestore, persistentLocalCache, collection, doc, setDoc, deleteDoc, onSnapshot } from "firebase/firestore";
+import { initializeFirestore, persistentLocalCache, collection, doc, setDoc, addDoc, deleteDoc, onSnapshot, serverTimestamp } from "firebase/firestore";
 import { firebaseConfig } from "./firebase-config.js";
 
 export const configured = !firebaseConfig.apiKey.startsWith("PASTE");
@@ -109,3 +109,6 @@ export function save(kind, id, patch, onError = console.error) {
   try { localStorage.setItem("vowlit-data", JSON.stringify(data)); } catch (e) { onError(e); }
   listener(data, true);
 }
+
+export const sendFeedback = (type, message, build) => addDoc(collection(db, "feedback"),
+  { uid, name: displayName(auth.currentUser), type, message, build, at: serverTimestamp() });

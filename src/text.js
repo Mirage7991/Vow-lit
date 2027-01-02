@@ -10,7 +10,7 @@ export const T = {
   signInNote: "Your vows follow you to any device.",
   google: "Continue with Google", guest: "Use without account", guestNote: "Saved on this device only. No sync or backup.", or: "or",
   username: "Username or email", password: "Password", show: "Show password", logIn: "Log in", create: "Create account", forgot: "Forgot password?",
-  tabs: { today: "Today", cal: "Calendar", more: "More" },
+  tabs: { today: "Today", cal: "Calendar", more: "Profile" },
   quotes: [
     ["Arise, awake, and stop not till the goal is reached.", "Swami Vivekananda"],
     ["Take up one idea. Make that one idea your life.", "Swami Vivekananda"],
